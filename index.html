@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>POLYMORPH — 2D Class Sorting</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Hanken+Grotesk:wght@400;500;600&display=swap');
+
+  :root{
+    --bg:#06080c; --panel:#0d1219; --panel-2:#111824;
+    --line:#1d2733; --line-2:#283545;
+    --ink:#e9eff4; --dim:#75889a; --dimmer:#43525f;
+    --teal:#34e0b5; --amber:#ffb454;
+    --p0:#34e0b5;--p1:#ffb454;--p2:#ff6b6b;--p3:#4aa8ff;--p4:#b98cff;--p5:#b6e34d;--p6:#ff7bd0;--p7:#ff944d;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);color:var(--ink);font-family:'Hanken Grotesk',system-ui,sans-serif;
+    min-height:100vh;-webkit-font-smoothing:antialiased;position:relative;
+  }
+  body::before{
+    content:"";position:fixed;inset:0;pointer-events:none;z-index:9999;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.012) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 90% at 50% -10%, rgba(52,224,181,0.06), transparent 55%),
+      radial-gradient(140% 120% at 50% 120%, rgba(0,0,0,0.55), transparent 60%);
+    mix-blend-mode:screen;
+  }
+  .wrap{max-width:1280px;margin:0 auto;padding:22px 22px 80px;}
+
+  header.app{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;
+    padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:18px;}
+  .brand{display:flex;flex-direction:column;gap:4px;}
+  .brand .kicker{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.32em;color:var(--teal);text-transform:uppercase;}
+  .brand h1{font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:32px;margin:0;letter-spacing:.06em;line-height:1;}
+  .brand h1 .sub{color:var(--dim);font-weight:500;}
+  .brand p{margin:2px 0 0;color:var(--dim);font-size:13px;max-width:48ch;}
+
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+  .seg{display:flex;border:1px solid var(--line-2);border-radius:7px;overflow:hidden;background:var(--panel);}
+  .seg button{font-family:'IBM Plex Mono',monospace;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+    background:transparent;color:var(--dim);border:0;padding:9px 13px;cursor:pointer;transition:.15s;}
+  .seg button:hover{color:var(--ink);}
+  .seg button.on{background:var(--teal);color:#05140f;font-weight:600;}
+
+  .btn{font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.1em;text-transform:uppercase;
+    background:var(--panel);color:var(--ink);border:1px solid var(--line-2);border-radius:7px;padding:10px 16px;cursor:pointer;transition:.15s;white-space:nowrap;}
+  .btn:hover{border-color:var(--teal);color:var(--teal);}
+  .btn.primary{background:var(--amber);color:#241400;border-color:var(--amber);font-weight:700;}
+  .btn.primary:hover{filter:brightness(1.08);color:#241400;}
+  .btn.sm{padding:8px 12px;font-size:11px;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;border-color:var(--line);color:var(--dim);}
+  .btn:disabled:hover{border-color:var(--line);color:var(--dim);}
+
+  .dsrc{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+  .dsrc .lbl{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--dimmer);}
+
+  .status{display:flex;flex-wrap:wrap;gap:22px;align-items:center;font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);margin-bottom:18px;}
+  .status b{color:var(--ink);font-weight:600;}
+  .status .tag{color:var(--teal);}
+  .status .help{margin-left:auto;color:var(--dimmer);max-width:46ch;text-align:right;line-height:1.4;font-family:'Hanken Grotesk';font-size:12px;}
+
+  /* import panel */
+  .import{display:none;border:1px solid var(--line-2);border-radius:12px;background:linear-gradient(180deg,#0f1620,#0a0e14);padding:16px;margin-bottom:22px;}
+  .import.show{display:block;}
+  .import .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;}
+  .import .row + .row{margin-top:12px;}
+  .drop{flex:1;min-width:220px;border:1.5px dashed var(--line-2);border-radius:9px;padding:18px;text-align:center;cursor:pointer;transition:.15s;
+    font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--dim);letter-spacing:.04em;}
+  .drop:hover,.drop.over{border-color:var(--teal);color:var(--teal);background:rgba(52,224,181,.05);}
+  .drop b{color:var(--ink);}
+  .field{display:flex;align-items:center;gap:8px;font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase;}
+  .field input[type=text]{width:54px;background:var(--bg);border:1px solid var(--line-2);color:var(--ink);border-radius:6px;padding:7px 9px;font-family:'IBM Plex Mono',monospace;font-size:13px;text-align:center;}
+  .field input[type=checkbox]{accent-color:var(--teal);width:15px;height:15px;}
+  .import .note{font-family:'Hanken Grotesk';font-size:12.5px;color:var(--dim);line-height:1.5;margin-top:12px;}
+  .import .note b{color:var(--ink);}
+  .import .istat{font-family:'IBM Plex Mono',monospace;font-size:11.5px;color:var(--teal);margin-left:auto;}
+  .import .err{color:var(--p2);}
+
+  .panel-label{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);margin:0 0 9px;display:flex;align-items:center;gap:10px;}
+  .panel-label .ct{color:var(--teal);}
+  .panel-label::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  .pool{background:linear-gradient(180deg,var(--panel),#0a0e14);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:24px;min-height:96px;transition:.15s;display:flex;flex-wrap:wrap;gap:12px;align-content:flex-start;}
+  .pool.over{border-color:var(--teal);box-shadow:inset 0 0 0 1px var(--teal),0 0 24px rgba(52,224,181,.12);}
+  .grid{display:flex;flex-wrap:wrap;gap:12px;}
+
+  .card{width:104px;cursor:grab;border:1px solid var(--line-2);border-radius:9px;overflow:hidden;background:#04060a;position:relative;
+    transition:transform .12s,border-color .12s,box-shadow .12s;animation:pop .32s ease both;}
+  @keyframes pop{from{opacity:0;transform:translateY(8px) scale(.96);}to{opacity:1;transform:none;}}
+  .card:hover{transform:translateY(-3px);box-shadow:0 8px 20px rgba(0,0,0,.5);}
+  .card.sel{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal),0 0 18px rgba(52,224,181,.35);}
+  .card.dragging{opacity:.35;}
+  .card canvas{display:block;width:104px;height:104px;}
+  .card .cid{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.02em;color:var(--dim);padding:5px 7px;border-top:1px solid var(--line);
+    display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--panel);}
+  .card .cid .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .card .badge{font-weight:700;color:var(--dimmer);font-size:10px;white-space:nowrap;}
+  .card.revealed .badge{color:var(--pcol);}
+  .card.revealed{border-color:var(--pcol);box-shadow:0 0 0 1px var(--pcol),0 0 14px color-mix(in srgb,var(--pcol) 30%,transparent);}
+  .card .swatch{width:8px;height:8px;border-radius:2px;background:var(--dimmer);display:inline-block;margin-right:4px;vertical-align:-1px;}
+  .card.revealed .swatch{background:var(--pcol);}
+
+  .bins{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:16px;}
+  .bin{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:180px;transition:.15s;}
+  .bin.over{border-color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber),0 0 22px rgba(255,180,84,.13);}
+  .bin .bhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 13px;border-bottom:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace;font-size:12px;letter-spacing:.08em;text-transform:uppercase;}
+  .bin .bhead .bn{color:var(--ink);font-weight:600;display:flex;align-items:center;gap:8px;outline:none;}
+  .bin .bhead .bn[contenteditable]:focus{color:var(--teal);}
+  .bin .bhead .dot{width:9px;height:9px;border-radius:50%;background:var(--line-2);flex:none;}
+  .bin .bhead .cnt{color:var(--dim);}
+  .bin .bbody{padding:13px;display:flex;flex-wrap:wrap;gap:10px;flex:1;align-content:flex-start;}
+  .bin .empty-hint{color:var(--dimmer);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:auto;text-align:center;line-height:1.6;}
+  .bin .bbody .card{width:84px;}
+  .bin .bbody .card canvas{width:84px;height:84px;}
+  .bin .purity{font-family:'IBM Plex Mono',monospace;font-size:10px;padding:0 13px 10px;color:var(--dim);display:none;}
+  .bin.scored .purity{display:block;}
+  .bins-foot{margin-top:14px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+
+  .results{margin:0 0 22px;border:1px solid var(--line-2);border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#0f1620,#0a0e14);display:none;}
+  .results.show{display:block;animation:pop .3s ease both;}
+  .results .rtop{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:16px 20px;border-bottom:1px solid var(--line);}
+  .results .score-big{font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);}
+  .results .stars{font-size:22px;letter-spacing:4px;}
+  .results .metrics{display:flex;flex-wrap:wrap;gap:26px;margin-left:auto;}
+  .results .metric{font-family:'IBM Plex Mono',monospace;}
+  .results .metric .v{font-size:22px;font-weight:700;color:var(--teal);}
+  .results .metric .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-top:2px;}
+  .results .verdict{padding:13px 20px;color:var(--ink);font-size:14px;}
+  .results .verdict .accent{color:var(--amber);font-weight:600;}
+
+  footer.app{margin-top:40px;padding-top:16px;border-top:1px solid var(--line);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--dimmer);letter-spacing:.06em;display:flex;flex-wrap:wrap;gap:6px 20px;}
+  footer.app b{color:var(--dim);font-weight:500;}
+
+  /* ruler button on each card */
+  .rulerbtn{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:6px;
+    background:rgba(6,8,12,.72);border:1px solid var(--line-2);color:var(--dim);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;padding:0;opacity:0;transition:.12s;backdrop-filter:blur(2px);}
+  .card:hover .rulerbtn{opacity:1;}
+  .rulerbtn:hover{color:var(--teal);border-color:var(--teal);}
+  @media(hover:none){.rulerbtn{opacity:1;}}
+
+  /* cluster remove control */
+  .bin .bhead .bright{display:flex;align-items:center;gap:8px;}
+  .binx{background:none;border:0;color:var(--dimmer);cursor:pointer;font-size:16px;line-height:1;padding:0 2px;transition:.12s;}
+  .binx:hover{color:var(--p2);}
+
+  /* measurement modal */
+  .scope{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;
+    background:rgba(3,5,8,.74);backdrop-filter:blur(3px);padding:20px;}
+  .scope.show{display:flex;animation:pop .2s ease both;}
+  .scope .panel{background:linear-gradient(180deg,#0f1620,#0a0e14);border:1px solid var(--line-2);border-radius:14px;
+    max-width:760px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.6);overflow:hidden;}
+  .scope .shead{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line);}
+  .scope .shead .t{font-family:'IBM Plex Mono',monospace;font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);}
+  .scope .shead .t .sub{color:var(--dim);font-weight:400;text-transform:none;letter-spacing:0;display:block;font-size:11px;margin-top:2px;}
+  .scope .x{background:none;border:1px solid var(--line-2);color:var(--dim);border-radius:7px;width:30px;height:30px;cursor:pointer;font-size:16px;}
+  .scope .x:hover{color:var(--ink);border-color:var(--teal);}
+  .scope .sbody{display:flex;flex-wrap:wrap;gap:18px;padding:18px;}
+  .scope .img{flex:0 0 auto;}
+  .scope .img canvas{border:1px solid var(--line-2);border-radius:8px;display:block;background:#000;}
+  .scope .img .cap{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--dimmer);margin-top:6px;text-align:center;letter-spacing:.08em;}
+  .scope .plot{flex:1;min-width:300px;display:flex;flex-direction:column;gap:10px;}
+  .scope .plot canvas{width:100%;border:1px solid var(--line-2);border-radius:8px;background:#070b10;cursor:ew-resize;touch-action:none;}
+  .scope .readout{display:flex;flex-wrap:wrap;gap:10px 22px;font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .scope .readout .r{color:var(--dim);}
+  .scope .readout .r b{color:var(--teal);font-weight:600;}
+  .scope .readout .r.amb b{color:var(--amber);}
+  .scope .hint{font-family:'Hanken Grotesk';font-size:12px;color:var(--dimmer);line-height:1.45;}
+
+  @media(max-width:560px){.brand h1{font-size:26px;}.status .help{display:none;}.scope .img canvas{width:200px;height:200px;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="app">
+    <div class="brand">
+      <span class="kicker">cryo-EM · helical reconstruction</span>
+      <h1>POLYMORPH<span class="sub">_SORTER</span></h1>
+      <p id="tagline">Group the 2D class averages by underlying fibril polymorph. Same width, crossover spacing and protofilament count belong together.</p>
+    </div>
+    <div class="controls">
+      <div class="seg" id="difficulty">
+        <button data-diff="train">Training</button>
+        <button data-diff="standard" class="on">Standard</button>
+        <button data-diff="hard">Hard</button>
+        <button data-diff="expert">Expert</button>
+      </div>
+      <button class="btn" id="newBtn">New dataset</button>
+      <button class="btn primary" id="checkBtn">Check</button>
+    </div>
+  </header>
+
+  <div class="dsrc">
+    <span class="lbl">data source</span>
+    <div class="seg" id="dataSource">
+      <button data-src="synthetic" class="on">Synthetic</button>
+      <button data-src="custom">My class averages</button>
+    </div>
+  </div>
+
+  <!-- IMPORT PANEL (custom mode) -->
+  <div class="import" id="import">
+    <div class="row">
+      <label class="drop" id="drop">
+        Drop files here or <b>click to choose</b><br>
+        PNG · JPG · MRC · MRCS stacks
+        <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.mrc,.mrcs,image/*" multiple style="display:none">
+      </label>
+      <label class="field"><input type="checkbox" id="invertChk"> invert contrast</label>
+    </div>
+    <div class="row">
+      <label class="field">filename split <input type="text" id="sepInput" value="_"></label>
+      <button class="btn sm" id="autoKeyBtn">Auto-key from filenames</button>
+      <button class="btn sm primary" id="lockBtn" disabled>Lock answer key &amp; start ▸</button>
+      <button class="btn sm" id="exportBtn">Export grouping · CSV</button>
+      <button class="btn sm" id="clearBtn">Clear data</button>
+      <span class="istat" id="istat">no classes loaded</span>
+    </div>
+    <div class="note" id="importNote">
+      <b>How to set the answer key:</b> after loading, drag the classes into clusters the way the <i>true</i> polymorphs group (or click <b>Auto-key from filenames</b> if your files are named like <code>polyA_01.png</code>). Then hit <b>Lock answer key &amp; start</b> — the classes are reshuffled and you re-sort them for a score. Cluster names are editable (click the title). With no key you can still free-sort and export the grouping.
+    </div>
+  </div>
+
+  <div class="status">
+    <span>target clusters: <b id="stTarget">4</b></span>
+    <span>classes: <b id="stTotal">20</b></span>
+    <span>unsorted: <span class="tag" id="stRemain">20</span></span>
+    <span class="help" id="helpLine">Drag a class into a cluster, or click to select one or many, then click a cluster to drop them. Click a card in a cluster to send it back.</span>
+  </div>
+
+  <div class="results" id="results">
+    <div class="rtop">
+      <div><div class="score-big">classification score</div><div class="stars" id="stars"></div></div>
+      <div class="metrics">
+        <div class="metric"><div class="v" id="mAri">—</div><div class="k">Adj. Rand Index</div></div>
+        <div class="metric"><div class="v" id="mPair">—</div><div class="k">pairwise acc.</div></div>
+        <div class="metric"><div class="v" id="mPure">—</div><div class="k">cluster purity</div></div>
+        <div class="metric"><div class="v" id="mK">—</div><div class="k">clusters used</div></div>
+      </div>
+    </div>
+    <div class="verdict" id="verdict"></div>
+  </div>
+
+  <h2 class="panel-label" id="poolLabel">Unsorted classes <span class="ct" id="poolCt"></span></h2>
+  <div class="pool" id="pool" data-zone="pool"></div>
+
+  <h2 class="panel-label" id="binsLabel">Polymorph clusters</h2>
+  <div class="bins" id="bins"></div>
+  <div class="bins-foot">
+    <button class="btn" id="addBin">+ Add cluster</button>
+    <button class="btn" id="resetBin">Return all to pool</button>
+  </div>
+
+  <footer class="app">
+    <span><b>grouping features:</b> projected width · crossover (½-pitch) spacing · protofilament number · twist hand</span>
+    <span><b>per-class variation:</b> in-plane rotation · shift · defocus softness · contrast · noise</span>
+  </footer>
+</div>
+
+<!-- MEASUREMENT MODAL -->
+<div class="scope" id="scope">
+  <div class="panel">
+    <div class="shead">
+      <div class="t">Profile ruler<span class="sub" id="scopeName">—</span></div>
+      <button class="x" id="scopeClose">×</button>
+    </div>
+    <div class="sbody">
+      <div class="img">
+        <canvas id="scopeImg" width="220" height="220"></canvas>
+        <div class="cap">detected fibril axis</div>
+      </div>
+      <div class="plot">
+        <canvas id="scopeChart" width="420" height="190"></canvas>
+        <div class="readout">
+          <span class="r amb">caliper Δ: <b id="roDelta">—</b></span>
+          <span class="r">max width: <b id="roMax">—</b></span>
+          <span class="r">auto crossover: <b id="roAuto">—</b></span>
+        </div>
+        <div class="hint">Drag the two amber calipers to measure the distance between crossovers (the pinch minima). The teal curve is projected width along the axis; the faint line is integrated intensity.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   POLYMORPH_SORTER
+   - Synthetic mode: generated 2D class averages of amyloid fibrils.
+   - My-data mode:   load real PNG/JPG or MRC/MRCS class averages,
+                     define an answer key by sorting, then re-sort
+                     to be scored (ARI / pairwise / purity).
+   Single file, no dependencies.
+   ============================================================ */
+
+/* ---------- RNG ---------- */
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function gauss(rng){let u=0,v=0;while(u===0)u=rng();while(v===0)v=rng();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function smoothstep(a,b,x){x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x);}
+
+/* ---------- presets ---------- */
+const DIFF={train:{polys:3,per:4,xover:[38,92]},standard:{polys:4,per:5,xover:[70,150]},hard:{polys:5,per:6,xover:[110,210]},expert:{polys:6,per:6,xover:[150,300]}};
+const PCOLORS=['--p0','--p1','--p2','--p3','--p4','--p5','--p6','--p7'];
+const BIN_NAMES=['Cluster A','Cluster B','Cluster C','Cluster D','Cluster E','Cluster F','Cluster G','Cluster H'];
+const SIZE=144;
+
+/* ---------- synthetic polymorph params ---------- */
+function makePolymorph(rng,xr){return{frac:0.20,crossover:xr[0]+rng()*(xr[1]-xr[0]),pinch:0.18+rng()*0.34,nproto:rng()<0.5?1:2,handed:rng()<0.5?-1:1,base:0.74+rng()*0.20,striation:4.0+rng()*0.6};}
+// Solvability is guaranteed by clearly-separated WIDTH bands (always visible),
+// with protofilament number as a secondary cue. Crossover is randomized in the
+// (difficulty-dependent, generally large) range and is NOT needed to separate
+// polymorphs, so at higher difficulty it is hard to read from a single class.
+function makePolymorphSet(n,rng,xr){
+  const lo=0.15,hi=0.40,bands=[];
+  for(let i=0;i<n;i++)bands.push(n===1?0.27:lo+(hi-lo)*i/(n-1));
+  for(let i=bands.length-1;i>0;i--){const j=(rng()*(i+1))|0;[bands[i],bands[j]]=[bands[j],bands[i]];}
+  const out=[];
+  for(let i=0;i<n;i++){const p=makePolymorph(rng,xr);p.frac=bands[i]+(rng()-0.5)*0.012;out.push(p);}
+  return out;
+}
+
+function renderClass(canvas,poly,jitter){
+  canvas.width=SIZE;canvas.height=SIZE;
+  const ctx=canvas.getContext('2d');const img=ctx.createImageData(SIZE,SIZE);const d=img.data;
+  const cx=SIZE/2,cy=SIZE/2,hw=poly.frac*(SIZE*0.5);
+  const cosR=Math.cos(jitter.rot),sinR=Math.sin(jitter.rot);
+  const rng=mulberry32(jitter.seed),base=poly.base*jitter.baseMul,sharp=jitter.sharp;
+  const groove=poly.nproto===2?(0.36+0.18*((jitter.seed>>3&7)/7)):0;
+  for(let py=0;py<SIZE;py++)for(let px=0;px<SIZE;px++){
+    const dx=px-cx,dy=py-cy;
+    let u=dx*cosR+dy*sinR,v=-dx*sinR+dy*cosR;u-=jitter.shiftX;
+    const arg=Math.PI*v/poly.crossover+jitter.phase+poly.handed*0.018*u;
+    const faceOn=Math.abs(Math.cos(arg)),localHW=hw*(poly.pinch+(1-poly.pinch)*faceOn);
+    let dens=0;const t=u/Math.max(localHW,0.001);
+    if(Math.abs(t)<2.0){dens=Math.exp(-sharp*t*t);if(groove>0){const g=u/(localHW*0.30);dens*=(1-groove*faceOn*Math.exp(-g*g));}dens*=(1+0.085*Math.cos(2*Math.PI*v/poly.striation));}
+    let val=base*dens+gauss(rng)*jitter.noise;val*=jitter.contrast;
+    const r=Math.sqrt(dx*dx+dy*dy)/(SIZE*0.5),mask=1-smoothstep(0.82,0.99,r);
+    val=(0.055+val)*mask;if(val<0)val=0;if(val>1)val=1;
+    const c=val*255,idx=(py*SIZE+px)*4;d[idx]=c*0.90;d[idx+1]=c;d[idx+2]=c*0.97;d[idx+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+}
+
+/* ---------- render a grey buffer (real data) ---------- */
+function renderGray(canvas,gray,inv){
+  canvas.width=SIZE;canvas.height=SIZE;
+  const ctx=canvas.getContext('2d');const img=ctx.createImageData(SIZE,SIZE);const d=img.data;
+  for(let i=0;i<SIZE*SIZE;i++){let v=gray[i];if(inv)v=255-v;const idx=i*4;d[idx]=v*0.90;d[idx+1]=v;d[idx+2]=v*0.97;d[idx+3]=255;}
+  ctx.putImageData(img,0,0);
+}
+
+/* ---------- contain-fit any source into a SIZE grey buffer ---------- */
+function sourceToGray(src,w,h){
+  const tmp=document.createElement('canvas');tmp.width=SIZE;tmp.height=SIZE;
+  const ctx=tmp.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,SIZE,SIZE);
+  const s=Math.min(SIZE/w,SIZE/h),dw=w*s,dh=h*s;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(src,(SIZE-dw)/2,(SIZE-dh)/2,dw,dh);
+  const data=ctx.getImageData(0,0,SIZE,SIZE).data;const gray=new Uint8ClampedArray(SIZE*SIZE);
+  for(let i=0;i<SIZE*SIZE;i++){const j=i*4;gray[i]=0.299*data[j]+0.587*data[j+1]+0.114*data[j+2];}
+  return gray;
+}
+
+/* ---------- MRC / MRCS parser (modes 0,1,2,6) ---------- */
+function parseMRC(buf){
+  const dv=new DataView(buf);
+  let le=true;
+  let nx=dv.getInt32(0,le),ny=dv.getInt32(4,le),nz=dv.getInt32(8,le),mode=dv.getInt32(12,le);
+  if(nx<=0||nx>20000||ny<=0||ny>20000){le=false;nx=dv.getInt32(0,le);ny=dv.getInt32(4,le);nz=dv.getInt32(8,le);mode=dv.getInt32(12,le);}
+  if(nx<=0||nx>20000||ny<=0||ny>20000)throw new Error('unrecognised MRC header');
+  const nsymbt=dv.getInt32(92,le);
+  const dataStart=1024+nsymbt;
+  const bpp={0:1,1:2,2:4,6:2}[mode];
+  if(!bpp)throw new Error('MRC mode '+mode+' not supported (use 0/1/2/6)');
+  const sliceN=nx*ny;
+  const read=(off)=>{switch(mode){case 0:return dv.getInt8(off);case 1:return dv.getInt16(off,le);case 6:return dv.getUint16(off,le);default:return dv.getFloat32(off,le);}};
+  const mx=dv.getInt32(28,le)||nx,cellax=dv.getFloat32(40,le);
+  const apix=(cellax>0&&mx>0)?cellax/mx:0;                 // Angstrom / source pixel
+  const apixBuf=apix>0?apix/Math.min(SIZE/nx,SIZE/ny):0;   // Angstrom / buffer pixel after contain-fit
+  function sliceGray(z){
+    const base=dataStart+z*sliceN*bpp;
+    const f=new Float32Array(sliceN);
+    for(let i=0;i<sliceN;i++)f[i]=read(base+i*bpp);
+    // percentile clip for robust contrast
+    const step=Math.max(1,Math.floor(sliceN/20000));const samp=[];
+    for(let i=0;i<sliceN;i+=step)samp.push(f[i]);samp.sort((a,b)=>a-b);
+    const lo=samp[Math.floor(samp.length*0.005)],hi=samp[Math.floor(samp.length*0.995)];
+    const rng=(hi-lo)||1;
+    // build a source canvas at nx,ny then contain-fit
+    const sc=document.createElement('canvas');sc.width=nx;sc.height=ny;
+    const sctx=sc.getContext('2d');const im=sctx.createImageData(nx,ny);const dd=im.data;
+    for(let i=0;i<sliceN;i++){let v=(f[i]-lo)/rng*255;if(v<0)v=0;if(v>255)v=255;const j=i*4;dd[j]=dd[j+1]=dd[j+2]=v;dd[j+3]=255;}
+    sctx.putImageData(im,0,0);
+    return sourceToGray(sc,nx,ny);
+  }
+  return {nx,ny,nz:Math.max(1,nz),sliceGray,apixBuf};
+}
+
+/* ---------- load a normal image file -> grey ---------- */
+function imageFileToGray(file){
+  return new Promise((res,rej)=>{
+    const url=URL.createObjectURL(file);const im=new Image();
+    im.onload=()=>{const g=sourceToGray(im,im.naturalWidth,im.naturalHeight);URL.revokeObjectURL(url);res(g);};
+    im.onerror=()=>{URL.revokeObjectURL(url);rej(new Error('image decode failed: '+file.name));};
+    im.src=url;
+  });
+}
+
+/* ===================== STATE ===================== */
+let STATE={classes:[],target:0,total:0,groupNames:[]};
+let MODE='synthetic';      // 'synthetic' | 'custom'
+let phase='quiz';          // for custom: 'setup' | 'quiz'
+let invert=false;
+let scored=false;
+let selected=new Set();
+let dragging=null;
+
+const $=s=>document.querySelector(s);
+const poolEl=$('#pool'),binsEl=$('#bins');
+
+/* ---------- cards ---------- */
+function makeCard(c){
+  const card=document.createElement('div');card.className='card';card.draggable=true;
+  card.dataset.id=c.id;if(c.poly!=null)card.dataset.poly=c.poly;
+  const cv=document.createElement('canvas');
+  if(c.gray)renderGray(cv,c.gray,invert);else renderClass(cv,c.polyParams,c.jitter);
+  c._cv=cv;
+  const cid=document.createElement('div');cid.className='cid';
+  cid.innerHTML='<span class="nm">'+c.label+'</span><span class="badge"><span class="swatch"></span><span class="bt">?</span></span>';
+  card.appendChild(cv);card.appendChild(cid);
+  const rb=document.createElement('button');rb.className='rulerbtn';rb.title='Measure profile';rb.draggable=false;
+  rb.innerHTML='<svg viewBox="0 0 16 16" width="12" height="12"><rect x="1" y="5" width="14" height="6" rx="1" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M4.3 5v2.4M7 5v3.4M9.7 5v2.4M12.4 5v3.4" stroke="currentColor" stroke-width="1.2"/></svg>';
+  rb.addEventListener('mousedown',e=>e.stopPropagation());
+  rb.addEventListener('click',e=>{e.stopPropagation();openScope(c);});
+  card.appendChild(rb);
+  card.addEventListener('dragstart',e=>{if(!selected.has(card))clearSel();card.classList.add('dragging');e.dataTransfer.setData('text/plain','d');e.dataTransfer.effectAllowed='move';dragging=card;});
+  card.addEventListener('dragend',()=>{card.classList.remove('dragging');dragging=null;});
+  card.addEventListener('click',e=>{e.stopPropagation();if(scored)return;card.classList.toggle('sel');if(card.classList.contains('sel'))selected.add(card);else selected.delete(card);});
+  c._card=card;return card;
+}
+function clearSel(){selected.forEach(c=>c.classList.remove('sel'));selected.clear();}
+
+/* ---------- bins ---------- */
+function makeBin(i,name){
+  const bin=document.createElement('div');bin.className='bin';bin.dataset.zone='bin';bin.dataset.idx=i;
+  bin.style.setProperty('--pcol',`var(${PCOLORS[i%PCOLORS.length]})`);
+  bin.innerHTML=`
+    <div class="bhead">
+      <span class="bn"><span class="dot"></span><span class="bname" contenteditable="true" spellcheck="false">${name||BIN_NAMES[i]||('Cluster '+(i+1))}</span></span>
+      <span class="bright"><span class="cnt">0</span><button class="binx" title="Remove cluster">×</button></span>
+    </div>
+    <div class="bbody"><span class="empty-hint">drop classes<br>here</span></div>
+    <div class="purity"></div>`;
+  const body=bin.querySelector('.bbody');
+  body.addEventListener('dragover',e=>{e.preventDefault();bin.classList.add('over');});
+  body.addEventListener('dragleave',e=>{if(!body.contains(e.relatedTarget))bin.classList.remove('over');});
+  body.addEventListener('drop',e=>{e.preventDefault();bin.classList.remove('over');dropInto(body);});
+  bin.addEventListener('click',e=>{if(e.target.classList.contains('bname'))return;if(selected.size&&!scored)dropInto(body);});
+  bin.querySelector('.binx').addEventListener('click',e=>{e.stopPropagation();if(scored)return;bin.querySelectorAll('.card').forEach(card=>poolEl.appendChild(card));if(binsEl.querySelectorAll('.bin').length>1)bin.remove();cleanupHints();clearSel();updateCounts();});
+  return bin;
+}
+function dropInto(body){
+  const cards=selected.size?[...selected]:(dragging?[dragging]:[]);
+  cards.forEach(card=>body.appendChild(card));
+  cleanupHints();clearSel();updateCounts();
+}
+function cleanupHints(){
+  document.querySelectorAll('.bbody').forEach(b=>{
+    const hint=b.querySelector('.empty-hint'),hasCard=b.querySelector('.card');
+    if(hasCard&&hint)hint.remove();
+    if(!hasCard&&!hint){const h=document.createElement('span');h.className='empty-hint';h.innerHTML='drop classes<br>here';b.appendChild(h);}
+  });
+}
+
+/* pool zone */
+poolEl.addEventListener('dragover',e=>{e.preventDefault();poolEl.classList.add('over');});
+poolEl.addEventListener('dragleave',e=>{if(!poolEl.contains(e.relatedTarget))poolEl.classList.remove('over');});
+poolEl.addEventListener('drop',e=>{e.preventDefault();poolEl.classList.remove('over');dropIntoPool();});
+poolEl.addEventListener('click',()=>{if(selected.size&&!scored)dropIntoPool();});
+function dropIntoPool(){const cards=selected.size?[...selected]:(dragging?[dragging]:[]);cards.forEach(c=>poolEl.appendChild(c));cleanupHints();clearSel();updateCounts();}
+
+/* ---------- counts & button gating ---------- */
+function nonEmptyBins(){return [...binsEl.querySelectorAll('.bin')].filter(b=>b.querySelector('.card')).length;}
+function updateCounts(){
+  const remain=poolEl.querySelectorAll('.card').length;
+  $('#stRemain').textContent=remain;$('#poolCt').textContent='['+remain+']';
+  document.querySelectorAll('.bin').forEach(b=>{b.querySelector('.cnt').textContent=b.querySelectorAll('.card').length;});
+  const canCheck=(!scored)&&remain===0&&(MODE==='synthetic'||(MODE==='custom'&&phase==='quiz'))&&STATE.total>0;
+  $('#checkBtn').disabled=!canCheck;
+  $('#lockBtn').disabled=!(MODE==='custom'&&phase==='setup'&&nonEmptyBins()>=2);
+  $('#istat').textContent = STATE.classes.length ? (STATE.classes.length+' classes · '+nonEmptyBins()+' key groups') : 'no classes loaded';
+  $('#istat').classList.remove('err');
+}
+
+/* ===================== SYNTHETIC GAME ===================== */
+function buildPuzzle(diffKey){
+  const cfg=DIFF[diffKey];const seed=(Math.random()*1e9)|0;const rng=mulberry32(seed);
+  const polys=makePolymorphSet(cfg.polys,rng,cfg.xover);const classes=[];let id=1;
+  polys.forEach((poly,pi)=>{for(let k=0;k<cfg.per;k++){classes.push({id:id++,poly:pi,polyParams:poly,jitter:{rot:(rng()-0.5)*0.20,shiftX:(rng()-0.5)*0.12*SIZE,phase:rng()*Math.PI*2,noise:0.045+rng()*0.065,contrast:0.85+rng()*0.28,baseMul:0.9+rng()*0.22,sharp:2.0+rng()*0.7,seed:(rng()*1e9)|0}});}});
+  for(let i=classes.length-1;i>0;i--){const j=(rng()*(i+1))|0;[classes[i],classes[j]]=[classes[j],classes[i]];}
+  classes.forEach((c,i)=>c.label='class_'+String(i+1).padStart(3,'0'));
+  STATE={classes,target:cfg.polys,total:classes.length,groupNames:Array.from({length:cfg.polys},(_,i)=>'PM-'+String.fromCharCode(65+i))};
+}
+function newGame(diffKey){
+  MODE='synthetic';phase='quiz';scored=false;clearSel();
+  $('#results').classList.remove('show');$('#import').classList.remove('show');
+  $('#difficulty').style.display='';
+  $('#tagline').textContent='Group the 2D class averages by underlying fibril polymorph. Same width, crossover spacing and protofilament count belong together.';
+  $('#helpLine').textContent='Drag a class into a cluster, or click to select one or many, then click a cluster to drop them. Click a card in a cluster to send it back.';
+  buildPuzzle(diffKey);
+  poolEl.innerHTML='';binsEl.innerHTML='';
+  STATE.classes.forEach(c=>poolEl.appendChild(makeCard(c)));
+  const revealK=(diffKey==='train');
+  const startBins=revealK?STATE.target:2;
+  for(let i=0;i<startBins;i++)binsEl.appendChild(makeBin(i));
+  $('#stTarget').innerHTML=revealK?STATE.target:'<span style="color:var(--dimmer)">hidden</span>';
+  $('#stTotal').textContent=STATE.total;
+  if(!revealK)$('#helpLine').textContent='Decide how many polymorphs are present: add clusters (+) or remove empty ones (×) as you go, then Check.';
+  cleanupHints();updateCounts();
+}
+
+/* ===================== CUSTOM (real data) ===================== */
+function enterCustom(){
+  MODE='custom';phase='setup';scored=false;clearSel();
+  $('#results').classList.remove('show');$('#import').classList.add('show');
+  $('#difficulty').style.display='none';
+  $('#tagline').textContent='Load your own 2D class averages, define the answer key by grouping them, then re-sort to be scored.';
+  $('#helpLine').textContent='SETUP: arrange the loaded classes into their true polymorph groups (this is the answer key), then lock it.';
+  STATE={classes:[],target:0,total:0,groupNames:[]};
+  poolEl.innerHTML='';binsEl.innerHTML='';
+  for(let i=0;i<3;i++)binsEl.appendChild(makeBin(i));
+  $('#stTarget').textContent='—';$('#stTotal').textContent='0';
+  cleanupHints();updateCounts();
+}
+function addClass(gray,label,apix){
+  const c={id:STATE.classes.length+1,label,gray,apix:apix||0,poly:undefined};
+  STATE.classes.push(c);poolEl.appendChild(makeCard(c));
+}
+async function handleFiles(fileList){
+  const files=[...fileList];let errs=[];
+  $('#istat').textContent='loading '+files.length+' file(s)…';
+  for(const f of files){
+    const ext=f.name.toLowerCase().split('.').pop();
+    try{
+      if(ext==='mrc'||ext==='mrcs'){
+        const buf=await f.arrayBuffer();const m=parseMRC(buf);
+        const stem=f.name.replace(/\.[^.]+$/,'');
+        for(let z=0;z<m.nz;z++)addClass(m.sliceGray(z),m.nz>1?stem+'#'+String(z+1).padStart(2,'0'):stem,m.apixBuf);
+      }else{
+        const g=await imageFileToGray(f);addClass(g,f.name.replace(/\.[^.]+$/,''));
+      }
+    }catch(e){errs.push(e.message);}
+  }
+  cleanupHints();updateCounts();
+  if(errs.length){$('#istat').textContent=errs[0];$('#istat').classList.add('err');}
+}
+function autoKey(){
+  if(!STATE.classes.length)return;
+  const sep=$('#sepInput').value||'_';
+  const order=[],map={};
+  STATE.classes.forEach(c=>{const k=c.label.split(sep)[0]||c.label;if(!(k in map)){map[k]=order.length;order.push(k);}});
+  binsEl.innerHTML='';
+  order.forEach((k,i)=>binsEl.appendChild(makeBin(i,k)));
+  const bodies=[...binsEl.querySelectorAll('.bbody')];
+  STATE.classes.forEach(c=>{const k=c.label.split(sep)[0]||c.label;bodies[map[k]].appendChild(c._card);});
+  cleanupHints();clearSel();updateCounts();
+}
+function lockKey(){
+  if(!(MODE==='custom'&&phase==='setup'))return;
+  const bins=[...binsEl.querySelectorAll('.bin')].filter(b=>b.querySelector('.card'));
+  if(bins.length<2)return;
+  const names=[];
+  bins.forEach((b,gi)=>{
+    names.push((b.querySelector('.bname').textContent||('Group '+String.fromCharCode(65+gi))).trim());
+    b.querySelectorAll('.card').forEach(card=>{card.dataset.poly=gi;const c=STATE.classes.find(x=>String(x.id)===card.dataset.id);if(c)c.poly=gi;});
+  });
+  STATE.target=bins.length;STATE.total=STATE.classes.length;STATE.groupNames=names;
+  // reshuffle to pool, fresh empty quiz bins
+  const cards=STATE.classes.map(c=>c._card);
+  for(let i=cards.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[cards[i],cards[j]]=[cards[j],cards[i]];}
+  poolEl.innerHTML='';binsEl.innerHTML='';
+  cards.forEach(c=>poolEl.appendChild(c));
+  for(let i=0;i<STATE.target;i++)binsEl.appendChild(makeBin(i));
+  phase='quiz';scored=false;
+  $('#import').classList.remove('show');
+  $('#helpLine').textContent='QUIZ: re-sort the shuffled classes into the right clusters, then press Check.';
+  $('#stTarget').textContent=STATE.target;$('#stTotal').textContent=STATE.total;
+  cleanupHints();clearSel();updateCounts();
+}
+function requizz(){
+  if(!STATE.total)return;
+  scored=false;$('#results').classList.remove('show');
+  document.querySelectorAll('.card').forEach(c=>{c.classList.remove('revealed');c.querySelector('.bt').textContent='?';});
+  const cards=STATE.classes.map(c=>c._card);
+  for(let i=cards.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[cards[i],cards[j]]=[cards[j],cards[i]];}
+  poolEl.innerHTML='';binsEl.innerHTML='';
+  cards.forEach(c=>poolEl.appendChild(c));
+  for(let i=0;i<STATE.target;i++)binsEl.appendChild(makeBin(i));
+  cleanupHints();clearSel();updateCounts();
+}
+function exportCSV(){
+  const rows=[['class','cluster']];
+  poolEl.querySelectorAll('.card').forEach(c=>rows.push([labelOf(c),'unsorted']));
+  binsEl.querySelectorAll('.bin').forEach(b=>{const nm=(b.querySelector('.bname').textContent||'').trim();b.querySelectorAll('.card').forEach(c=>rows.push([labelOf(c),nm]));});
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='polymorph_grouping.csv';a.click();URL.revokeObjectURL(a.href);
+}
+function labelOf(card){const c=STATE.classes.find(x=>String(x.id)===card.dataset.id);return c?c.label:card.dataset.id;}
+
+/* ---------- invert re-render ---------- */
+function applyInvert(){STATE.classes.forEach(c=>{if(c.gray&&c._cv)renderGray(c._cv,c.gray,invert);});}
+
+/* ===================== SCORING ===================== */
+function comb2(n){return n*(n-1)/2;}
+function score(){
+  const bins=[...document.querySelectorAll('.bin')];
+  const nPoly=STATE.target;const table=[];
+  bins.forEach(b=>{const row=new Array(nPoly).fill(0);b.querySelectorAll('.card').forEach(card=>{row[+card.dataset.poly]++;});table.push(row);});
+  const N=STATE.total;
+  let sumCellC2=0,sumBinC2=0;const polyTot=new Array(nPoly).fill(0);
+  table.forEach(row=>{const bt=row.reduce((a,x)=>a+x,0);sumBinC2+=comb2(bt);row.forEach((x,pi)=>{sumCellC2+=comb2(x);polyTot[pi]+=x;});});
+  let sumPolyC2=0;polyTot.forEach(t=>sumPolyC2+=comb2(t));
+  const totC2=comb2(N),expected=totC2?sumBinC2*sumPolyC2/totC2:0,maxIdx=0.5*(sumBinC2+sumPolyC2);
+  let ari=(maxIdx-expected)===0?1:(sumCellC2-expected)/(maxIdx-expected);ari=Math.max(-1,Math.min(1,ari));
+  const cards=[...document.querySelectorAll('.card')];const binOf=new Map();
+  bins.forEach((b,bi)=>b.querySelectorAll('.card').forEach(c=>binOf.set(c.dataset.id,bi)));
+  let agree=0;for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++){const a=cards[i],b=cards[j];if((binOf.get(a.dataset.id)===binOf.get(b.dataset.id))===(a.dataset.poly===b.dataset.poly))agree++;}
+  const pair=totC2?agree/totC2:1;
+  let correctMaj=0;
+  bins.forEach((b,bi)=>{const row=table[bi];const tot=row.reduce((a,x)=>a+x,0);if(!tot)return;const maj=Math.max(...row);correctMaj+=maj;const pi=row.indexOf(maj);
+    b.querySelector('.purity').textContent=`purity ${(maj/tot*100).toFixed(0)}% · dominant ${STATE.groupNames[pi]}`;
+    b.classList.add('scored');b.style.setProperty('--pcol',`var(${PCOLORS[pi%PCOLORS.length]})`);b.querySelector('.dot').style.background=`var(${PCOLORS[pi%PCOLORS.length]})`;});
+  return {ari,pair,purity:correctMaj/N,kUsed:bins.filter(b=>b.querySelector('.card')).length};
+}
+function reveal(){document.querySelectorAll('.card').forEach(card=>{const pi=+card.dataset.poly;card.classList.add('revealed');card.style.setProperty('--pcol',`var(${PCOLORS[pi%PCOLORS.length]})`);card.querySelector('.bt').textContent=STATE.groupNames[pi]||('G'+pi);});}
+function stars(a){if(a>=0.97)return 5;if(a>=0.85)return 4;if(a>=0.65)return 3;if(a>=0.40)return 2;if(a>=0.15)return 1;return 0;}
+function verdictText(s){const n=stars(s.ari);
+  if(s.purity>=0.9&&s.kUsed>STATE.target)return 'Your clusters are pure, but there are too many — some are the same polymorph seen from a different view. Merge equivalent classes; the answer is '+STATE.target+'.';
+  if(s.purity>=0.85&&s.kUsed<STATE.target)return 'Clean groups, but too few — you merged distinct polymorphs into one. The answer is '+STATE.target+'.';
+  if(n>=5)return 'Textbook separation. Every cluster is pure — publishable classification.';
+  if(n>=4)return 'Strong job. A couple of ambiguous classes slipped between neighbouring polymorphs.';
+  if(n>=3)return 'Decent grouping. Re-check crossover spacing and protofilament number on the mixed clusters.';
+  if(n>=2)return 'Partial. Some clusters are mixed — width alone is not enough, compare the banding period too.';
+  if(n>=1)return 'Rough. Look again at where the fibril pinches (crossovers) and how wide it gets between them.';
+  return 'Scrambled. Reset and sort by the most obvious feature first, then refine.';}
+function doCheck(){
+  if($('#checkBtn').disabled)return;scored=true;
+  const s=score();reveal();const n=stars(s.ari);
+  $('#stars').innerHTML='<span style="color:var(--amber)">'+'★'.repeat(n)+'</span><span style="color:var(--dimmer)">'+'★'.repeat(5-n)+'</span>';
+  $('#mAri').textContent=s.ari.toFixed(3);$('#mPair').textContent=(s.pair*100).toFixed(0)+'%';
+  $('#mPure').textContent=(s.purity*100).toFixed(0)+'%';$('#mK').textContent=s.kUsed+' / '+STATE.target;
+  $('#verdict').innerHTML='<span class="accent">'+(n>=4?'PASS':'REVIEW')+'.</span> '+verdictText(s);
+  $('#results').classList.add('show');updateCounts();
+  $('#results').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+/* ===================== CONTROLS ===================== */
+let curDiff='standard';
+$('#difficulty').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');curDiff=b.dataset.diff;newGame(curDiff);});
+$('#dataSource').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.children].forEach(x=>x.classList.remove('on'));b.classList.add('on');if(b.dataset.src==='custom')enterCustom();else newGame(curDiff);});
+$('#newBtn').addEventListener('click',()=>{if(MODE==='custom'){ // back to setup, keep loaded images
+  phase='setup';scored=false;$('#results').classList.remove('show');$('#import').classList.add('show');
+  document.querySelectorAll('.card').forEach(c=>{c.classList.remove('revealed');c.querySelector('.bt').textContent='?';delete c.dataset.poly;});
+  STATE.classes.forEach(c=>c.poly=undefined);STATE.target=0;STATE.total=0;
+  binsEl.innerHTML='';for(let i=0;i<3;i++)binsEl.appendChild(makeBin(i));
+  STATE.classes.forEach(c=>poolEl.appendChild(c._card));
+  $('#helpLine').textContent='SETUP: arrange the loaded classes into their true polymorph groups (this is the answer key), then lock it.';
+  $('#stTarget').textContent='—';$('#stTotal').textContent=STATE.classes.length;cleanupHints();clearSel();updateCounts();
+}else newGame(curDiff);});
+$('#checkBtn').addEventListener('click',doCheck);
+$('#addBin').addEventListener('click',()=>{if(scored)return;const i=binsEl.querySelectorAll('.bin').length;if(i>=12)return;binsEl.appendChild(makeBin(i));updateCounts();});
+$('#resetBin').addEventListener('click',()=>{if(scored){if(MODE==='custom')requizz();else newGame(curDiff);return;}document.querySelectorAll('.bin .card').forEach(c=>poolEl.appendChild(c));cleanupHints();clearSel();updateCounts();});
+
+/* import controls */
+const drop=$('#drop'),fileInput=$('#fileInput');
+drop.addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',e=>{handleFiles(e.target.files);fileInput.value='';});
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length)handleFiles(e.dataTransfer.files);});
+$('#invertChk').addEventListener('change',e=>{invert=e.target.checked;applyInvert();});
+$('#autoKeyBtn').addEventListener('click',autoKey);
+$('#lockBtn').addEventListener('click',lockKey);
+$('#exportBtn').addEventListener('click',exportCSV);
+$('#clearBtn').addEventListener('click',enterCustom);
+
+/* ===================== PROFILE RULER ===================== */
+function lumFromCanvas(cv){
+  const d=cv.getContext('2d').getImageData(0,0,SIZE,SIZE).data;
+  const L=new Float32Array(SIZE*SIZE);
+  for(let i=0;i<SIZE*SIZE;i++){const j=i*4;L[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];}
+  return L;
+}
+function smoothArr(a,r){const o=new Array(a.length);for(let i=0;i<a.length;i++){let s=0,n=0;for(let k=-r;k<=r;k++){const j=i+k;if(j>=0&&j<a.length){s+=a[j];n++;}}o[i]=s/n;}return o;}
+function estPeriod(a){
+  const n=a.length;if(n<14)return 0;
+  const mean=a.reduce((x,y)=>x+y,0)/n,d=a.map(v=>v-mean);
+  let v0=0;for(const v of d)v0+=v*v;if(v0<1e-6)return 0;
+  const maxLag=Math.floor(n/2),ac=[];
+  for(let lag=0;lag<=maxLag;lag++){let s=0;for(let i=0;i<n-lag;i++)s+=d[i]*d[i+lag];ac[lag]=s/v0;}
+  for(let lag=4;lag<maxLag;lag++){if(ac[lag]>0.20&&ac[lag]>=ac[lag-1]&&ac[lag]>ac[lag+1])return lag;}
+  return 0;
+}
+function localMinima(a){
+  const out=[];for(let i=2;i<a.length-2;i++){if(a[i]<a[i-1]&&a[i]<=a[i+1]&&a[i]<a[i-2]&&a[i]<a[i+2])out.push(i);}return out;
+}
+function computeProfile(cv){
+  const L=lumFromCanvas(cv);
+  const samp=Array.from(L).sort((x,y)=>x-y);
+  const bg=samp[Math.floor(samp.length*0.35)];
+  const W=new Float32Array(SIZE*SIZE);let M0=0,mx=0,my=0;
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const i=y*SIZE+x;let w=L[i]-bg;if(w<0)w=0;W[i]=w;M0+=w;mx+=w*x;my+=w*y;}
+  if(M0<1e-3)return {ang:Math.PI/2,cx:SIZE/2,cy:SIZE/2,S:[],Wp:[],Ip:[],maxW:0,period:0};
+  const cx=mx/M0,cy=my/M0;let Sxx=0,Syy=0,Sxy=0;
+  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const w=W[y*SIZE+x];if(!w)continue;const dx=x-cx,dy=y-cy;Sxx+=w*dx*dx;Syy+=w*dy*dy;Sxy+=w*dx*dy;}
+  Sxx/=M0;Syy/=M0;Sxy/=M0;
+  const ang=0.5*Math.atan2(2*Sxy,Sxx-Syy);
+  const ax=Math.cos(ang),ay=Math.sin(ang),px=-ay,py=ax;
+  const samplef=(x,y)=>{if(x<0||y<0||x>=SIZE-1||y>=SIZE-1)return 0;const x0=x|0,y0=y|0,fx=x-x0,fy=y-y0,i=y0*SIZE+x0;
+    return W[i]*(1-fx)*(1-fy)+W[i+1]*fx*(1-fy)+W[i+SIZE]*(1-fx)*fy+W[i+SIZE+1]*fx*fy;};
+  const R=Math.floor(SIZE*0.5),T=Math.floor(SIZE*0.42),S=[],Wp=[],Ip=[];
+  // Pass 1: perpendicular profile of each slice (smoothed to tame per-pixel noise).
+  const slices=[];let GP=0;
+  for(let s=-R;s<=R;s++){
+    const prof=[];let m0=0;
+    for(let t=-T;t<=T;t++){const v=samplef(cx+s*ax+t*px,cy+s*ay+t*py);prof.push(v);m0+=v;}
+    const sp=smoothArr(prof,3);let pi=0;for(let k=1;k<sp.length;k++)if(sp[k]>sp[pi])pi=k;
+    const pk=sp[pi];if(pk>GP)GP=pk;
+    slices.push({s,sp,pi,pk,m0});
+  }
+  // Pass 2: width = full width at ~half-maximum, found by walking OUTWARD from the
+  // peak so distant noise cannot stretch it; threshold 0.4*peak bridges the central
+  // protofilament groove. Dim/empty slices -> 0. This dips at crossovers, as it must.
+  const floor=0.15*GP;
+  for(const sl of slices){
+    if(sl.m0<=1e-4)continue;
+    let w=0;
+    if(sl.pk>=floor){
+      const p=sl.sp,n=p.length,thr=0.4*sl.pk;let kl=sl.pi,kr=sl.pi;
+      while(kl>0&&p[kl]>=thr)kl--;while(kr<n-1&&p[kr]>=thr)kr++;
+      let lx=kl;if(p[kl+1]!==p[kl])lx=kl+(thr-p[kl])/(p[kl+1]-p[kl]);
+      let rx=kr;if(p[kr-1]!==p[kr])rx=kr-(thr-p[kr])/(p[kr-1]-p[kr]);
+      w=Math.max(0,rx-lx);
+    }
+    S.push(sl.s);Ip.push(sl.m0);Wp.push(w);
+  }
+  const Ws=smoothArr(Wp,2),maxW=Ws.length?Math.max(...Ws):0;
+  return {ang,cx,cy,S,Wp:Ws,Ip,maxW,period:estPeriod(Ws)};
+}
+
+/* ---- modal ---- */
+const SC={prof:null,apix:0,calA:0,calB:0,drag:null};
+const scopeEl=$('#scope'),imgCv=$('#scopeImg'),chartCv=$('#scopeChart');
+const ML=12,MR=12,MT=12,MB=20;
+function plotW(){return chartCv.width-ML-MR;}
+function sToX(s){const p=SC.prof;if(p.S.length<2)return ML;const f=(s-p.S[0])/(p.S[p.S.length-1]-p.S[0]);return ML+f*plotW();}
+function xToS(x){const p=SC.prof;if(p.S.length<2)return 0;let f=(x-ML)/plotW();f=Math.max(0,Math.min(1,f));return p.S[0]+f*(p.S[p.S.length-1]-p.S[0]);}
+function fmt(px){const a=SC.apix;const base=px.toFixed(0)+' px';return a>0?base+' · '+(px*a).toFixed(0)+' Å':base;}
+
+function openScope(c){
+  scopeCard=c;
+  SC.prof=computeProfile(c._cv);SC.apix=c.apix||0;
+  $('#scopeName').textContent=c.label+(SC.apix>0?'  ('+SC.apix.toFixed(2)+' Å/px)':'');
+  // seed calipers on first two width minima, else 1/3 & 2/3
+  const mins=localMinima(SC.prof.Wp),p=SC.prof;
+  if(mins.length>=2){SC.calA=sToX(p.S[mins[0]]);SC.calB=sToX(p.S[mins[1]]);}
+  else{SC.calA=ML+plotW()*0.34;SC.calB=ML+plotW()*0.66;}
+  drawScopeImg(c);drawChart();updateReadout();
+  scopeEl.classList.add('show');
+}
+function closeScope(){scopeEl.classList.remove('show');SC.drag=null;}
+
+function drawScopeImg(c){
+  const D=imgCv.width,ctx=imgCv.getContext('2d'),sc=D/SIZE;
+  ctx.clearRect(0,0,D,D);ctx.imageSmoothingEnabled=true;ctx.drawImage(c._cv,0,0,D,D);
+  const p=SC.prof,ax=Math.cos(p.ang),ay=Math.sin(p.ang);
+  // axis line
+  ctx.strokeStyle='rgba(52,224,181,.85)';ctx.lineWidth=1.4;ctx.beginPath();
+  ctx.moveTo((p.cx-SIZE*ax)*sc,(p.cy-SIZE*ay)*sc);ctx.lineTo((p.cx+SIZE*ax)*sc,(p.cy+SIZE*ay)*sc);ctx.stroke();
+  // caliper perpendiculars mapped from chart
+  const perpx=-ay,perpy=ax;[SC.calA,SC.calB].forEach((cx0,k)=>{
+    const s=xToS(cx0),bx=(p.cx+s*ax)*sc,by=(p.cy+s*ay)*sc;
+    ctx.strokeStyle=k===0?'rgba(255,180,84,.9)':'rgba(255,180,84,.55)';ctx.lineWidth=1.2;ctx.beginPath();
+    ctx.moveTo(bx-perpx*40,by-perpy*40);ctx.lineTo(bx+perpx*40,by+perpy*40);ctx.stroke();});
+  ctx.fillStyle='rgba(52,224,181,.9)';ctx.beginPath();ctx.arc(p.cx*sc,p.cy*sc,2.6,0,7);ctx.fill();
+}
+function drawChart(){
+  const w=chartCv.width,h=chartCv.height,ctx=chartCv.getContext('2d'),p=SC.prof;
+  ctx.clearRect(0,0,w,h);
+  if(p.S.length<2){ctx.fillStyle='#43525f';ctx.font='12px IBM Plex Mono';ctx.fillText('no signal',ML,h/2);return;}
+  const yMax=Math.max(p.maxW*1.15,1),ipMax=Math.max(...p.Ip)||1;
+  const X=s=>sToX(s),Yw=v=>(h-MB)-(v/yMax)*(h-MB-MT),Yi=v=>(h-MB)-(v/ipMax)*(h-MB-MT)*0.95;
+  // baseline grid
+  ctx.strokeStyle='#1d2733';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ML,h-MB);ctx.lineTo(w-MR,h-MB);ctx.stroke();
+  // intensity (faint)
+  ctx.strokeStyle='rgba(117,136,154,.45)';ctx.lineWidth=1;ctx.beginPath();
+  p.S.forEach((s,i)=>{const x=X(s),y=Yi(p.Ip[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  // width curve (teal)
+  ctx.strokeStyle='#34e0b5';ctx.lineWidth=1.8;ctx.beginPath();
+  p.S.forEach((s,i)=>{const x=X(s),y=Yw(p.Wp[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();
+  // calipers
+  [SC.calA,SC.calB].forEach((cx0,k)=>{ctx.strokeStyle=k===0?'#ffb454':'#ffcf8f';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(cx0,MT-2);ctx.lineTo(cx0,h-MB);ctx.stroke();
+    ctx.fillStyle=ctx.strokeStyle;ctx.beginPath();ctx.moveTo(cx0,MT-2);ctx.lineTo(cx0-4,MT-7);ctx.lineTo(cx0+4,MT-7);ctx.fill();});
+}
+function updateReadout(){
+  const p=SC.prof;
+  if(p.S.length<2){$('#roDelta').textContent='—';$('#roMax').textContent='—';$('#roAuto').textContent='—';return;}
+  const d=Math.abs(xToS(SC.calA)-xToS(SC.calB));
+  $('#roDelta').textContent=fmt(d);
+  $('#roMax').textContent=fmt(p.maxW);
+  $('#roAuto').textContent=p.period>0?fmt(p.period):'too short to estimate';
+}
+/* caliper drag (pointer = mouse + touch) */
+function chartX(e){const r=chartCv.getBoundingClientRect();return (e.clientX-r.left)*(chartCv.width/r.width);}
+chartCv.addEventListener('pointerdown',e=>{e.preventDefault();const x=chartX(e);
+  SC.drag=Math.abs(x-SC.calA)<=Math.abs(x-SC.calB)?'A':'B';
+  if(SC.drag==='A')SC.calA=Math.max(ML,Math.min(chartCv.width-MR,x));else SC.calB=Math.max(ML,Math.min(chartCv.width-MR,x));
+  chartCv.setPointerCapture(e.pointerId);drawChart();updateReadout();drawScopeImgQuick();});
+chartCv.addEventListener('pointermove',e=>{if(!SC.drag)return;const x=Math.max(ML,Math.min(chartCv.width-MR,chartX(e)));
+  if(SC.drag==='A')SC.calA=x;else SC.calB=x;drawChart();updateReadout();drawScopeImgQuick();});
+chartCv.addEventListener('pointerup',()=>{SC.drag=null;});
+chartCv.addEventListener('pointercancel',()=>{SC.drag=null;});
+let scopeCard=null;
+function drawScopeImgQuick(){if(scopeCard)drawScopeImg(scopeCard);}
+$('#scopeClose').addEventListener('click',closeScope);
+scopeEl.addEventListener('click',e=>{if(e.target===scopeEl)closeScope();});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeScope();});
+
+/* ---------- go ---------- */
+newGame(curDiff);
+</script>
+</body>
+</html>
